@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>City Driver 2.8 – Update</title>
+<style>
+body{font-family:Arial,sans-serif;background:#101923;color:#eef5fb;max-width:760px;margin:40px auto;padding:24px;line-height:1.5}
+main{background:#1b2b3b;border:1px solid #496178;border-radius:16px;padding:24px}
+button{background:#1688d4;color:white;border:0;border-radius:9px;padding:14px 20px;font-size:16px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+#status{white-space:pre-wrap;background:#0d1721;padding:14px;border-radius:8px;margin-top:18px}
+li{margin:7px 0}
+</style>
+</head>
+<body><main>
+<h1>🏙️ City Driver – Update auf Version 2.8</h1>
+<p>Dieses kleine Update-Werkzeug lädt deine veröffentlichte Version 2.7 direkt aus deinem GitHub-Projekt, verbessert sie und erstellt daraus eine neue HTML-Spielversion. Deine bisherige 2.7-Datei und die veröffentlichte Website werden dabei nicht verändert.</p>
+<ul>
+<li>Fahrzeuglackierung repariert</li>
+<li>Fußsteuerung umgedreht/korrigiert</li>
+<li>Wasser bleibt kräftig blau; leichteres Herausfahren</li>
+<li>Fahrzeug richtet sich an Steigungen und seitlichen Hängen aus</li>
+<li>Mehr Bäume, Wildtiere und Vögel; Tiere sind weiter sichtbar</li>
+<li>Zusätzliche Parkflächen mit Stellplatzmarkierungen</li>
+</ul>
+<button id="go">Version 2.8 erstellen</button>
+<div id="status">Bereit. Klicke auf „Version 2.8 erstellen“.</div>
+</main>
+<script>
+const SOURCE='https://raw.githubusercontent.com/reispaul-afk/City-Driver/main/index.html';
+const statusBox=document.getElementById('status'),button=document.getElementById('go');
+function replaceOne(src,oldText,newText,label){
+  const n=src.split(oldText).length-1;
+  if(n!==1) throw new Error(label+': erwartete Stelle genau 1-mal, gefunden: '+n);
+  return src.replace(oldText,newText);
+}
+function replaceAllChecked(src,oldText,newText,min,label){
+  const n=src.split(oldText).length-1;
+  if(n<min) throw new Error(label+': erwartete mindestens '+min+' Stellen, gefunden: '+n);
+  return src.split(oldText).join(newText);
+}
+button.addEventListener('click',async()=>{
+ button.disabled=true;statusBox.textContent='Lade deine veröffentlichte 2.7-Version …';
+ try{
+  const response=await fetch(SOURCE,{cache:'no-store'});
+  if(!response.ok) throw new Error('GitHub-Quelle nicht erreichbar (HTTP '+response.status+').');
+  let html=await response.text();
+  if(!html.includes('City Driver – Ultimate Edition 2.7 Wildlife')) throw new Error('Die geladene Datei ist nicht die erwartete City-Driver-2.7-Wildlife-Version.');
+  const applied=[];
+  html=replaceOne(html,
+   "player.mesh.children[0].material=mat(c,.35,{metalness:.45});",
+   "player.mesh.traverse(o=>{if(o.isMesh&&o.material&&o.material.color&&o.material.metalness>.3)o.material.color.setHex(c);});",
+   'Fahrzeugfarbe'); applied.push('Fahrzeugfarbe');
+  html=replaceOne(html,
+   "let dx=forward.x*(f-b)+right.x*(r-l),dz=forward.z*(f-b)+right.z*(r-l);",
+   "let dx=-(forward.x*(f-b)+right.x*(r-l)),dz=-(forward.z*(f-b)+right.z*(r-l));",
+   'Fußsteuerung'); applied.push('Fußsteuerung');
+  html=replaceAllChecked(html,'0x347f9b','0x087fc4',2,'Wasserfarbe'); applied.push('Wasserfarbe');
+  html=replaceOne(html,
+   "player.speed*=Math.max(.45,1-depth*.09);",
+   "player.speed*=Math.max(.78,1-depth*.035);",
+   'Wasser-Traktion'); applied.push('Wasser-Traktion');
+  html=replaceOne(html,
+   "function terrainHeight(x,z){",
+   "function terrainHeight(x,z){",
+   'Geländefunktion');
+  const terrainEnd="  return Math.min(285,h);\n }\n {\n  const verts=[],indices=[],nx=76,nz=64,x0=1200,x1=2700,z0=-1250,z1=1250;";
+  const slopeFn=`  return Math.min(285,h);
+ }
+ function alignCarToSlope(){
+  if(!player.mesh)return;
+  const e=1.5;
+  const gx=(terrainHeight(player.x+e,player.z)-terrainHeight(player.x-e,player.z))/(2*e);
+  const gz=(terrainHeight(player.x,player.z+e)-terrainHeight(player.x,player.z-e))/(2*e);
+  const up=new THREE.Vector3(-gx,1,-gz).normalize();
+  const flatForward=new THREE.Vector3(Math.sin(player.yaw),0,Math.cos(player.yaw));
+  const forward=flatForward.addScaledVector(up,-flatForward.dot(up)).normalize();
+  const right=new THREE.Vector3().crossVectors(up,forward).normalize();
+  const basis=new THREE.Matrix4().makeBasis(right,up,forward);
+  player.mesh.quaternion.setFromRotationMatrix(basis);
+ }
+ {
+  const verts=[],indices=[],nx=76,nz=64,x0=1200,x1=2700,z0=-1250,z1=1250;`;
+  html=replaceOne(html,terrainEnd,slopeFn,'Hangneigung');
+  html=replaceAllChecked(html,'player.mesh.rotation.y=player.yaw;','alignCarToSlope();',3,'Fahrzeugausrichtung'); applied.push('Hangneigung / Fahrzeugausrichtung');
+  html=replaceOne(html,"for(let n=0;n<3;n++){\n   const tx=","for(let n=0;n<6;n++){\n   const tx=",'Stadtbäume'); applied.push('Mehr Stadtbäume');
+  html=replaceOne(html,'for(let i=0;i<115;i++){','for(let i=0;i<270;i++){','Wald'); applied.push('Mehr Wald');
+  html=replaceOne(html,
+   "addWildlife('cat',15,'city');addWildlife('dog',2,'city');addWildlife('boar',15,'wild');addWildlife('fox',13,'wild');addWildlife('bear',7,'wild');",
+   "addWildlife('cat',25,'city');addWildlife('dog',9,'city');addWildlife('boar',25,'wild');addWildlife('fox',24,'wild');addWildlife('bear',11,'wild');",
+   'Wildtierbestand'); applied.push('Mehr Wildtiere');
+  html=replaceOne(html,'<850;a.turn-=dt;','<1250; a.turn-=dt;','Tier-Sichtweite'); applied.push('Größere Tier-Sichtweite');
+  html=replaceOne(html,'const birds=[];for(let i=0;i<28;i++){','const birds=[];for(let i=0;i<46;i++){','Vogelbestand'); applied.push('Mehr Vögel');
+  // Mehr erkennbare Parkbuchten in freien Straßenrandbereichen.
+  const marker='// ---------- Begehbare Gebäude: echte separate Innenräume außerhalb der Stadt ----------';
+  const parking=`// Zusätzliche Parkbuchten an freien Straßenrand-Grundstücken.
+ for(const lot of [{x:-270,z:270},{x:270,z:-270},{x:450,z:450},{x:-450,z:450}]){
+  const px=lot.x,pz=lot.z+54;
+  box(54,.12,22,mat(0x34383b),px,.13,pz);
+  for(let i=0;i<4;i++){
+   const sx=px-21+i*14;
+   box(.18,.035,17,mat(0xe9e5d5),sx,.22,pz);
+  }
+  box(54,.035,.2,mat(0xe9e5d5),px,.22,pz-8.5);
+  box(54,.035,.2,mat(0xe9e5d5),px,.22,pz+8.5);
+ }
+ ${marker}`;
+  html=replaceOne(html,marker,parking,'Parkbuchten'); applied.push('Parkbuchten');
+  html=html.replace('<title>City Driver – Ultimate Edition 2.7 Wildlife & Interiors</title>','<title>City Driver – Ultimate Edition 2.8</title>');
+  html=html.replace('CITY DRIVER 2.7 – WILDLIFE','CITY DRIVER 2.8 – WILDLIFE');
+  const blob=new Blob([html],{type:'text/html;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='City_Driver_Ultimate_Edition_2_8.html';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  statusBox.textContent='Fertig! Version 2.8 wurde erstellt und heruntergeladen.\n\nÄnderungen:\n• '+applied.join('\n• ')+'\n\nÖffne anschließend City_Driver_Ultimate_Edition_2_8.html.';
+ }catch(err){
+  statusBox.textContent='Das Update konnte nicht sicher erstellt werden:\n'+err.message+'\n\nEs wurde keine unvollständige Spielversion heruntergeladen.';
+ }finally{button.disabled=false;}
+});
+</script></body></html>
